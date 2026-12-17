@@ -1,0 +1,1221 @@
+<!DOCTYPE html>
+<html lang="es" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Mis Tareas</title>
+  <!-- Configuración PWA para instalar en el celu -->
+  <link rel="manifest" href="manifest.json" />
+  <meta name="theme-color" content="#0f0b1a" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Mis Tareas" />
+  <link rel="icon" type="image/svg+xml" href="icon.svg" />
+  <link rel="apple-touch-icon" href="icon.svg" />
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Fuente Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+          },
+          colors: {
+            bgBase: '#0f0b1a',
+            bgCard: '#1a132b',
+            bgCardHover: '#241b3d',
+            borderSubtle: '#2d2248',
+            accent: '#8b5cf6',
+            accentLight: '#a78bfa',
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    * {
+      -webkit-tap-highlight-color: transparent;
+      box-sizing: border-box;
+    }
+
+    body {
+      background-color: #0f0b1a;
+      color: #f3f0ff;
+      font-family: 'Inter', sans-serif;
+      overflow-x: hidden;
+      min-height: 100vh;
+      min-height: 100dvh;
+    }
+
+    /* Scrollbar discreto */
+    ::-webkit-scrollbar {
+      width: 4px;
+      height: 4px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #0f0b1a;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #2d2248;
+      border-radius: 9999px;
+    }
+
+    /* Animaciones suaves */
+    .fade-in {
+      animation: fadeIn 0.25s ease-out forwards;
+    }
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .accordion-content {
+      display: grid;
+      grid-template-rows: 0fr;
+      transition: grid-template-rows 0.28s cubic-bezier(0.4, 0, 0.2, 1);
+    }
+    .accordion-content.open {
+      grid-template-rows: 1fr;
+    }
+    .accordion-inner {
+      overflow: hidden;
+    }
+
+    /* Brillo sutil del temporizador */
+    .timer-glow {
+      filter: drop-shadow(0 0 14px rgba(139, 92, 246, 0.45));
+    }
+
+    /* Checkbox personalizado */
+    .custom-check {
+      transition: all 0.18s ease;
+    }
+
+    /* Safe area para celulares modernos */
+    .pb-safe {
+      padding-bottom: max(0.75rem, env(safe-area-inset-bottom));
+    }
+  </style>
+</head>
+<body class="bg-bgBase text-[#f3f0ff] antialiased flex flex-col">
+
+  <!-- Contenedor principal mobile-first -->
+  <div class="w-full max-w-md mx-auto flex-1 flex flex-col relative pb-24">
+
+    <!-- Header superior minimalista -->
+    <header class="sticky top-0 z-20 bg-[#0f0b1a]/85 backdrop-blur-md border-b border-borderSubtle/60 px-5 py-4 flex items-center justify-between">
+      <div>
+        <h1 id="headerTitle" class="text-xl font-semibold tracking-tight text-white">Inicio</h1>
+        <p id="headerSubtitle" class="text-xs text-purple-300/70 mt-0.5">Tus áreas y tareas diarias</p>
+      </div>
+      <div id="headerBadge" class="text-xs font-medium px-3 py-1 rounded-full bg-bgCard border border-borderSubtle text-accentLight">
+        0/0 listas
+      </div>
+    </header>
+
+    <!-- Notificación tipo Toast (sin alert) -->
+    <div id="toast" class="fixed top-4 left-1/2 -translate-x-1/2 z-50 pointer-events-none opacity-0 transition-all duration-300 w-[90%] max-w-sm">
+      <div class="bg-[#241b3d] border border-accent/40 text-white px-4 py-3 rounded-2xl shadow-xl shadow-purple-950/60 flex items-center gap-3 text-sm">
+        <span id="toastIcon" class="text-accentLight">✨</span>
+        <span id="toastMessage" class="flex-1 font-medium">Acción completada</span>
+      </div>
+    </div>
+
+    <!-- Contenido dinámico de secciones -->
+    <main class="flex-1 px-4 pt-4 space-y-4">
+
+      <!-- ==================== SECCIÓN 1: HOME ==================== -->
+      <section id="view-home" class="space-y-3 fade-in">
+        <!-- Se renderiza dinámicamente con las tarjetas desplegables -->
+        <div id="homeCardsContainer" class="space-y-3"></div>
+
+        <!-- Estado vacío si no hay tarjetas -->
+        <div id="homeEmptyState" class="hidden text-center py-12 px-6 bg-bgCard/50 rounded-3xl border border-dashed border-borderSubtle">
+          <p class="text-3xl mb-2">🗂️</p>
+          <p class="text-sm font-medium text-purple-100">Aún no tienes tarjetas</p>
+          <p class="text-xs text-purple-300/70 mt-1 mb-4">Crea tu primera área en la sección de Tarjetas.</p>
+          <button onclick="switchTab('cards')" class="px-4 py-2 rounded-xl bg-accent hover:bg-purple-500 text-white text-xs font-medium transition">
+            Ir a Tarjetas
+          </button>
+        </div>
+      </section>
+
+      <!-- ==================== SECCIÓN 2: TARJETAS ==================== -->
+      <section id="view-cards" class="hidden space-y-4 fade-in">
+        <button onclick="openCardModal()" class="w-full py-3.5 px-4 rounded-2xl bg-gradient-to-r from-accent to-purple-500 hover:from-purple-500 hover:to-accent text-white font-medium text-sm shadow-lg shadow-purple-900/30 flex items-center justify-center gap-2 transition active:scale-[0.98]">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15"/></svg>
+          Nueva tarjeta / área
+        </button>
+
+        <div id="cardsManageList" class="space-y-3"></div>
+      </section>
+
+      <!-- ==================== SECCIÓN 3: CALENDARIO ==================== -->
+      <section id="view-calendar" class="hidden space-y-4 fade-in">
+        <!-- Cabecera del mes -->
+        <div class="bg-bgCard border border-borderSubtle rounded-3xl p-4">
+          <div class="flex items-center justify-between mb-4">
+            <button onclick="changeMonth(-1)" class="p-2 rounded-xl hover:bg-bgCardHover text-purple-200 transition active:scale-95" aria-label="Mes anterior">
+              <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15.75 19.5L8.25 12l7.5-7.5"/></svg>
+            </button>
+            <h2 id="calendarMonthLabel" class="text-base font-semibold capitalize text-white">Diciembre 2026</h2>
+            <button onclick="changeMonth(1)" class="p-2 rounded-xl hover:bg-bgCardHover text-purple-200 transition active:scale-95" aria-label="Mes siguiente">
+              <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8.25 4.5l7.5 7.5-7.5 7.5"/></svg>
+            </button>
+          </div>
+
+          <!-- Días de la semana -->
+          <div class="grid grid-cols-7 gap-1 text-center text-[11px] font-medium text-purple-300/60 mb-2">
+            <div>L</div><div>M</div><div>X</div><div>J</div><div>V</div><div>S</div><div>D</div>
+          </div>
+
+          <!-- Cuadrícula de días -->
+          <div id="calendarGrid" class="grid grid-cols-7 gap-1"></div>
+        </div>
+
+        <!-- Tareas del día seleccionado -->
+        <div class="bg-bgCard border border-borderSubtle rounded-3xl p-4 space-y-3">
+          <div class="flex items-center justify-between">
+            <div>
+              <h3 id="selectedDateLabel" class="text-sm font-semibold text-white">Hoy</h3>
+              <p class="text-[11px] text-purple-300/60">Tareas agendadas</p>
+            </div>
+            <button onclick="openScheduleModal()" class="px-3 py-1.5 rounded-xl bg-accent/20 hover:bg-accent/30 border border-accent/40 text-accentLight text-xs font-medium flex items-center gap-1.5 transition active:scale-95">
+              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15"/></svg>
+              Agendar
+            </button>
+          </div>
+
+          <div id="calendarDayTasks" class="space-y-2"></div>
+        </div>
+      </section>
+
+      <!-- ==================== SECCIÓN 4: TEMPORIZADOR ==================== -->
+      <section id="view-timer" class="hidden space-y-5 fade-in">
+        <!-- Selector de modo -->
+        <div class="bg-bgCard border border-borderSubtle p-1 rounded-2xl grid grid-cols-2 gap-1">
+          <button id="modeBtnFree" onclick="setTimerMode('free')" class="py-2 rounded-xl text-xs font-medium transition bg-accent text-white shadow-sm">
+            Modo Libre
+          </button>
+          <button id="modeBtnTask" onclick="setTimerMode('task')" class="py-2 rounded-xl text-xs font-medium transition text-purple-300 hover:text-white">
+            Modo Tarea
+          </button>
+        </div>
+
+        <!-- Selector de tarea (solo en modo tarea) -->
+        <div id="timerTaskSelectorWrap" class="hidden bg-bgCard border border-borderSubtle rounded-2xl p-3.5 space-y-2">
+          <label for="timerTaskSelect" class="block text-[11px] font-medium text-purple-300/80 uppercase tracking-wider">Seleccionar tarea</label>
+          <select id="timerTaskSelect" onchange="onTimerTaskChange()" class="w-full bg-[#130d22] border border-borderSubtle rounded-xl px-3 py-2.5 text-sm text-white focus:outline-none focus:border-accent">
+          </select>
+          <div id="selectedTaskBadge" class="hidden items-center gap-2 text-xs pt-1">
+            <span id="selectedTaskDot" class="w-2.5 h-2.5 rounded-full"></span>
+            <span id="selectedTaskArea" class="text-purple-200 font-medium"></span>
+          </div>
+        </div>
+
+        <!-- Anillo circular SVG -->
+        <div class="bg-bgCard border border-borderSubtle rounded-3xl py-8 px-4 flex flex-col items-center justify-center relative">
+          <div class="relative w-56 h-56 flex items-center justify-center">
+            <svg class="w-full h-full -rotate-90" viewBox="0 0 220 220">
+              <circle cx="110" cy="110" r="96" stroke="#241b3d" stroke-width="10" fill="none" />
+              <circle id="timerProgressCircle" class="timer-glow transition-all duration-300" cx="110" cy="110" r="96" stroke="#8b5cf6" stroke-width="10" fill="none" stroke-linecap="round" stroke-dasharray="603.19" stroke-dashoffset="0" />
+            </svg>
+            <div class="absolute inset-0 flex flex-col items-center justify-center text-center px-4">
+              <span id="timerDisplay" class="text-4xl font-semibold tracking-tight tabular-nums text-white">25:00</span>
+              <span id="timerStatusText" class="text-xs text-purple-300/70 mt-1.5 truncate max-w-[160px]">Listo para iniciar</span>
+            </div>
+          </div>
+
+          <!-- Atajos rápidos de tiempo -->
+          <div class="grid grid-cols-4 gap-2 w-full max-w-[260px] mt-6">
+            <button onclick="setQuickTime(5)" class="py-1.5 rounded-xl bg-bgCardHover hover:bg-accent/30 border border-borderSubtle text-xs font-medium text-purple-200 transition">5m</button>
+            <button onclick="setQuickTime(15)" class="py-1.5 rounded-xl bg-bgCardHover hover:bg-accent/30 border border-borderSubtle text-xs font-medium text-purple-200 transition">15m</button>
+            <button onclick="setQuickTime(25)" class="py-1.5 rounded-xl bg-bgCardHover hover:bg-accent/30 border border-borderSubtle text-xs font-medium text-purple-200 transition">25m</button>
+            <button onclick="setQuickTime(45)" class="py-1.5 rounded-xl bg-bgCardHover hover:bg-accent/30 border border-borderSubtle text-xs font-medium text-purple-200 transition">45m</button>
+          </div>
+
+          <!-- Ajuste manual -->
+          <div class="flex items-center justify-center gap-2 mt-4">
+            <input id="manualMinutes" type="number" min="0" max="180" value="25" class="w-16 bg-[#130d22] border border-borderSubtle rounded-xl px-2 py-1.5 text-center text-sm text-white focus:outline-none focus:border-accent" />
+            <span class="text-xs text-purple-300/70">min</span>
+            <input id="manualSeconds" type="number" min="0" max="59" value="0" class="w-16 bg-[#130d22] border border-borderSubtle rounded-xl px-2 py-1.5 text-center text-sm text-white focus:outline-none focus:border-accent" />
+            <span class="text-xs text-purple-300/70">seg</span>
+            <button onclick="applyManualTime()" class="px-3 py-1.5 rounded-xl bg-bgCardHover hover:bg-borderSubtle text-xs font-medium text-accentLight transition">Fijar</button>
+          </div>
+
+          <!-- Controles principales -->
+          <div class="flex items-center gap-3 mt-6 w-full max-w-[260px]">
+            <button id="timerToggleBtn" onclick="toggleTimer()" class="flex-1 py-3 rounded-2xl bg-accent hover:bg-purple-500 text-white font-medium text-sm shadow-lg shadow-purple-900/40 transition active:scale-95">
+              Iniciar
+            </button>
+            <button onclick="resetTimer()" class="px-4 py-3 rounded-2xl bg-bgCardHover hover:bg-borderSubtle border border-borderSubtle text-purple-200 text-sm font-medium transition active:scale-95" aria-label="Reiniciar">
+              Reiniciar
+            </button>
+          </div>
+
+          <!-- Sonido opcional -->
+          <label class="flex items-center gap-2 mt-4 text-xs text-purple-300/75 cursor-pointer select-none">
+            <input id="timerSoundToggle" type="checkbox" checked class="accent-violet-500 rounded" />
+            Sonar aviso sutil al finalizar
+          </label>
+        </div>
+
+        <!-- Panel de tarea finalizada -->
+        <div id="timerFinishedBanner" class="hidden bg-accent/20 border border-accent/50 rounded-2xl p-4 text-center space-y-2.5 fade-in">
+          <p class="text-sm font-semibold text-white">⏰ ¡Tiempo completado!</p>
+          <p id="timerFinishedDesc" class="text-xs text-purple-200"></p>
+          <button id="markTimerTaskDoneBtn" onclick="completeTimerTask()" class="hidden px-4 py-2 rounded-xl bg-accent hover:bg-purple-500 text-white text-xs font-medium transition">
+            Marcar tarea como completada
+          </button>
+        </div>
+      </section>
+
+    </main>
+
+    <!-- ==================== NAVEGACIÓN INFERIOR FIJA ==================== -->
+    <nav class="fixed bottom-0 left-0 right-0 z-30 bg-[#140e24]/95 backdrop-blur-lg border-t border-borderSubtle pb-safe">
+      <div class="max-w-md mx-auto grid grid-cols-4 px-2 pt-2">
+        <button data-tab="home" onclick="switchTab('home')" class="nav-btn flex flex-col items-center gap-1 py-1.5 rounded-xl text-accentLight transition">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M2.25 12l8.954-8.955c.44-.439 1.152-.439 1.591 0L21.75 12M4.5 9.75v10.125c0 .621.504 1.125 1.125 1.125H9.75v-4.875c0-.621.504-1.125 1.125-1.125h2.25c.621 0 1.125.504 1.125 1.125V21h4.125c.621 0 1.125-.504 1.125-1.125V9.75"/></svg>
+          <span class="text-[11px] font-medium">Home</span>
+        </button>
+
+        <button data-tab="cards" onclick="switchTab('cards')" class="nav-btn flex flex-col items-center gap-1 py-1.5 rounded-xl text-purple-300/60 hover:text-purple-100 transition">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6.429 9.75L2.25 12l4.179 2.25m0-4.5l5.571 3 5.571-3m-11.142 0L2.25 7.5 12 2.25l9.75 5.25-4.179 2.25m0 0L21.75 12l-4.179 2.25m0 0l4.179 2.25L12 21.75 2.25 16.5l4.179-2.25m11.142 0l-5.571 3-5.571-3"/></svg>
+          <span class="text-[11px] font-medium">Tarjetas</span>
+        </button>
+
+        <button data-tab="calendar" onclick="switchTab('calendar')" class="nav-btn flex flex-col items-center gap-1 py-1.5 rounded-xl text-purple-300/60 hover:text-purple-100 transition">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6.75 3v2.25M17.25 3v2.25M3 18.75V7.5a2.25 2.25 0 012.25-2.25h13.5A2.25 2.25 0 0121 7.5v11.25m-18 0A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75m-18 0v-7.5A2.25 2.25 0 015.25 9h13.5A2.25 2.25 0 0121 11.25v7.5"/></svg>
+          <span class="text-[11px] font-medium">Calendario</span>
+        </button>
+
+        <button data-tab="timer" onclick="switchTab('timer')" class="nav-btn flex flex-col items-center gap-1 py-1.5 rounded-xl text-purple-300/60 hover:text-purple-100 transition">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 6v6h4.5m4.5 0a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+          <span class="text-[11px] font-medium">Temporizador</span>
+        </button>
+      </div>
+    </nav>
+  </div>
+
+  <!-- ==================== MODAL: CREAR / EDITAR TARJETA ==================== -->
+  <div id="cardModal" class="fixed inset-0 z-40 hidden items-end sm:items-center justify-center bg-black/70 backdrop-blur-sm p-4">
+    <div class="w-full max-w-sm bg-bgCard border border-borderSubtle rounded-3xl p-5 space-y-4 fade-in">
+      <div class="flex items-center justify-between">
+        <h3 id="cardModalTitle" class="text-base font-semibold text-white">Nueva tarjeta</h3>
+        <button onclick="closeCardModal()" class="text-purple-300/70 hover:text-white p-1">✕</button>
+      </div>
+
+      <input type="hidden" id="editCardId" />
+
+      <div class="space-y-1.5">
+        <label class="text-xs text-purple-300/80">Nombre del área</label>
+        <input id="cardNameInput" type="text" placeholder="Ej. Cantare, Trio, Regalos..." class="w-full bg-[#130d22] border border-borderSubtle rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-accent" />
+      </div>
+
+      <div class="space-y-1.5">
+        <label class="text-xs text-purple-300/80">Icono o emoji (opcional)</label>
+        <input id="cardIconInput" type="text" maxlength="2" placeholder="🎵" class="w-full bg-[#130d22] border border-borderSubtle rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-accent" />
+      </div>
+
+      <div class="space-y-2">
+        <label class="text-xs text-purple-300/80">Color identificativo</label>
+        <div id="colorPalette" class="grid grid-cols-6 gap-2.5"></div>
+      </div>
+
+      <div class="flex gap-2 pt-2">
+        <button onclick="closeCardModal()" class="flex-1 py-2.5 rounded-xl bg-bgCardHover text-purple-200 text-sm font-medium transition">Cancelar</button>
+        <button onclick="saveCard()" class="flex-1 py-2.5 rounded-xl bg-accent hover:bg-purple-500 text-white text-sm font-medium transition">Guardar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL: AGENDAR EN CALENDARIO ==================== -->
+  <div id="scheduleModal" class="fixed inset-0 z-40 hidden items-end sm:items-center justify-center bg-black/70 backdrop-blur-sm p-4">
+    <div class="w-full max-w-sm bg-bgCard border border-borderSubtle rounded-3xl p-5 space-y-4 fade-in">
+      <div class="flex items-center justify-between">
+        <h3 class="text-base font-semibold text-white">Agendar tarea</h3>
+        <button onclick="closeScheduleModal()" class="text-purple-300/70 hover:text-white p-1">✕</button>
+      </div>
+
+      <div class="space-y-1.5">
+        <label class="text-xs text-purple-300/80">Fecha</label>
+        <input id="scheduleDateInput" type="date" class="w-full bg-[#130d22] border border-borderSubtle rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-accent" />
+      </div>
+
+      <div class="space-y-1.5">
+        <label class="text-xs text-purple-300/80">Tarjeta / Área</label>
+        <select id="scheduleCardSelect" class="w-full bg-[#130d22] border border-borderSubtle rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-accent"></select>
+      </div>
+
+      <div class="space-y-1.5">
+        <label class="text-xs text-purple-300/80">Descripción de la tarea</label>
+        <input id="scheduleTitleInput" type="text" placeholder="Ej. Ensayo general" class="w-full bg-[#130d22] border border-borderSubtle rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-accent" />
+      </div>
+
+      <div class="flex gap-2 pt-2">
+        <button onclick="closeScheduleModal()" class="flex-1 py-2.5 rounded-xl bg-bgCardHover text-purple-200 text-sm font-medium transition">Cancelar</button>
+        <button onclick="saveScheduledTask()" class="flex-1 py-2.5 rounded-xl bg-accent hover:bg-purple-500 text-white text-sm font-medium transition">Agendar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL: CONFIRMAR ELIMINACIÓN ==================== -->
+  <div id="confirmModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/70 backdrop-blur-sm p-4">
+    <div class="w-full max-w-xs bg-bgCard border border-borderSubtle rounded-3xl p-5 space-y-4 text-center fade-in">
+      <p id="confirmMessage" class="text-sm text-purple-100">¿Deseas eliminar este elemento?</p>
+      <div class="flex gap-2">
+        <button onclick="closeConfirmModal()" class="flex-1 py-2.5 rounded-xl bg-bgCardHover text-purple-200 text-sm font-medium">Cancelar</button>
+        <button id="confirmActionBtn" class="flex-1 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-sm font-medium">Eliminar</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // ==================== ESTADO Y PERSISTENCIA ====================
+    const STORAGE_KEY = 'mis_tareas_purple_v1';
+
+    const PALETTE = [
+      '#a855f7', // Violeta vibrante
+      '#8b5cf6', // Morado acento
+      '#ec4899', // Fucsia suave
+      '#6366f1', // Índigo
+      '#38bdf8', // Celeste neón
+      '#2dd4bf', // Turquesa
+      '#f472b6', // Rosa pastel
+      '#fbbf24', // Ámbar cálido
+      '#fb7185', // Coral
+      '#34d399', // Esmeralda
+      '#c084fc', // Lavanda
+      '#818cf8'  // Azul violeta
+    ];
+
+    function getTodayISO() {
+      const d = new Date();
+      return d.toISOString().split('T')[0];
+    }
+
+    const defaultData = {
+      cards: [
+        {
+          id: 'card-cantare',
+          name: 'Cantare',
+          icon: '🎤',
+          color: '#a855f7',
+          expanded: true,
+          tasks: [
+            { id: 't-1', title: 'Repasar repertorio del ensayo', completed: false, date: getTodayISO() },
+            { id: 't-2', title: 'Enviar pistas a los integrantes', completed: true, date: getTodayISO() },
+            { id: 't-3', title: 'Confirmar horario del sábado', completed: false, date: '' }
+          ]
+        },
+        {
+          id: 'card-trio',
+          name: 'Trio',
+          icon: '🎶',
+          color: '#6366f1',
+          expanded: false,
+          tasks: [
+            { id: 't-4', title: 'Ajustar armonías del tema nuevo', completed: false, date: getTodayISO() },
+            { id: 't-5', title: 'Coordinar sonido para la fecha', completed: false, date: '' }
+          ]
+        },
+        {
+          id: 'card-regalos',
+          name: 'Regalos',
+          icon: '🎁',
+          color: '#ec4899',
+          expanded: false,
+          tasks: [
+            { id: 't-6', title: 'Comprar papel y moños', completed: false, date: '' },
+            { id: 't-7', title: 'Armar lista de cumpleaños', completed: true, date: '' }
+          ]
+        }
+      ]
+    };
+
+    let state = loadState();
+    let currentTab = 'home';
+    let selectedColor = PALETTE[0];
+
+    // Estado del calendario
+    const now = new Date();
+    let calYear = now.getFullYear();
+    let calMonth = now.getMonth();
+    let selectedDateISO = getTodayISO();
+
+    // Estado del temporizador
+    let timerMode = 'free'; // 'free' | 'task'
+    let timerDuration = 25 * 60;
+    let timerRemaining = 25 * 60;
+    let timerInterval = null;
+    let isTimerRunning = false;
+    let activeTimerTask = null; // { cardId, taskId, title, area, color }
+    const RING_CIRCUMFERENCE = 2 * Math.PI * 96; // ~603.19
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (Array.isArray(parsed.cards)) return parsed;
+        }
+      } catch (e) {
+        console.warn('Error leyendo localStorage:', e);
+      }
+      return JSON.parse(JSON.stringify(defaultData));
+    }
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      } catch (e) {
+        console.warn('Error guardando localStorage:', e);
+      }
+      updateHeaderStats();
+    }
+
+    function uid(prefix = 'id') {
+      return `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+    }
+
+    // ==================== UTILIDADES UI ====================
+    let toastTimeout = null;
+    function showToast(message, icon = '✨') {
+      const toast = document.getElementById('toast');
+      document.getElementById('toastMessage').textContent = message;
+      document.getElementById('toastIcon').textContent = icon;
+      toast.classList.remove('opacity-0', 'pointer-events-none');
+      toast.classList.add('opacity-100');
+      clearTimeout(toastTimeout);
+      toastTimeout = setTimeout(() => {
+        toast.classList.remove('opacity-100');
+        toast.classList.add('opacity-0', 'pointer-events-none');
+      }, 2400);
+    }
+
+    let confirmCallback = null;
+    function openConfirmModal(message, onConfirm) {
+      document.getElementById('confirmMessage').textContent = message;
+      confirmCallback = onConfirm;
+      const modal = document.getElementById('confirmModal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeConfirmModal() {
+      const modal = document.getElementById('confirmModal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+      confirmCallback = null;
+    }
+
+    document.getElementById('confirmActionBtn').addEventListener('click', () => {
+      if (typeof confirmCallback === 'function') confirmCallback();
+      closeConfirmModal();
+    });
+
+    function updateHeaderStats() {
+      let total = 0;
+      let done = 0;
+      state.cards.forEach(c => {
+        total += c.tasks.length;
+        done += c.tasks.filter(t => t.completed).length;
+      });
+      document.getElementById('headerBadge').textContent = `${done}/${total} listas`;
+    }
+
+    // ==================== NAVEGACIÓN ====================
+    function switchTab(tab) {
+      currentTab = tab;
+      const tabs = ['home', 'cards', 'calendar', 'timer'];
+      const titles = {
+        home: ['Inicio', 'Tus áreas y tareas diarias'],
+        cards: ['Tarjetas', 'Crea, edita y organiza tus áreas'],
+        calendar: ['Calendario', 'Agenda por colores de tarjeta'],
+        timer: ['Temporizador', 'Enfoque libre o por tarea']
+      };
+
+      tabs.forEach(t => {
+        const view = document.getElementById(`view-${t}`);
+        if (t === tab) {
+          view.classList.remove('hidden');
+        } else {
+          view.classList.add('hidden');
+        }
+      });
+
+      document.getElementById('headerTitle').textContent = titles[tab][0];
+      document.getElementById('headerSubtitle').textContent = titles[tab][1];
+
+      document.querySelectorAll('.nav-btn').forEach(btn => {
+        if (btn.dataset.tab === tab) {
+          btn.classList.add('text-accentLight');
+          btn.classList.remove('text-purple-300/60');
+        } else {
+          btn.classList.remove('text-accentLight');
+          btn.classList.add('text-purple-300/60');
+        }
+      });
+
+      if (tab === 'home') renderHome();
+      if (tab === 'cards') renderCardsManage();
+      if (tab === 'calendar') renderCalendar();
+      if (tab === 'timer') populateTimerTaskSelect();
+    }
+
+    // ==================== SECCIÓN 1: HOME ====================
+    function renderHome() {
+      const container = document.getElementById('homeCardsContainer');
+      const empty = document.getElementById('homeEmptyState');
+      container.innerHTML = '';
+
+      if (state.cards.length === 0) {
+        empty.classList.remove('hidden');
+        return;
+      }
+      empty.classList.add('hidden');
+
+      state.cards.forEach(card => {
+        const total = card.tasks.length;
+        const done = card.tasks.filter(t => t.completed).length;
+        const pct = total ? Math.round((done / total) * 100) : 0;
+
+        const el = document.createElement('div');
+        el.className = 'bg-bgCard border border-borderSubtle rounded-3xl overflow-hidden transition-all';
+        el.innerHTML = `
+          <!-- Cabecera desplegable -->
+          <button onclick="toggleAccordion('${card.id}')" class="w-full p-4 flex items-center justify-between gap-3 text-left hover:bg-bgCardHover/60 transition">
+            <div class="flex items-center gap-3 min-w-0">
+              <div class="w-10 h-10 rounded-2xl flex items-center justify-center text-lg shrink-0" style="background-color: ${card.color}22; border: 1px solid ${card.color}55;">
+                ${escapeHtml(card.icon || '📌')}
+              </div>
+              <div class="min-w-0">
+                <h2 class="text-sm font-semibold text-white truncate">${escapeHtml(card.name)}</h2>
+                <div class="flex items-center gap-2 mt-1">
+                  <span class="text-[11px] text-purple-300/75">${done}/${total} completadas</span>
+                  <div class="w-16 h-1.5 bg-[#120c21] rounded-full overflow-hidden">
+                    <div class="h-full rounded-full transition-all duration-300" style="width: ${pct}%; background-color: ${card.color};"></div>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <svg class="w-4 h-4 text-purple-300/70 shrink-0 transition-transform duration-200 ${card.expanded ? 'rotate-180' : ''}" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M19.5 8.25l-7.5 7.5-7.5-7.5"/>
+            </svg>
+          </button>
+
+          <!-- Contenido del acordeón -->
+          <div class="accordion-content ${card.expanded ? 'open' : ''}">
+            <div class="accordion-inner">
+              <div class="px-4 pb-4 pt-1 space-y-2 border-t border-borderSubtle/50">
+                ${card.tasks.length === 0
+                  ? `<p class="text-xs text-purple-300/50 py-2 text-center">No hay tareas en esta área todavía.</p>`
+                  : card.tasks.map(task => `
+                    <div class="flex items-center gap-2.5 bg-[#130d22] border border-borderSubtle/70 rounded-2xl px-3 py-2.5">
+                      <button onclick="toggleTask('${card.id}', '${task.id}')" class="custom-check w-5 h-5 rounded-lg border flex items-center justify-center shrink-0 ${task.completed ? 'border-transparent text-white' : 'border-purple-400/50 bg-transparent'}" style="${task.completed ? `background-color: ${card.color};` : ''}">
+                        ${task.completed ? `<svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="3" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4.5 12.75l6 6 9-13.5"/></svg>` : ''}
+                      </button>
+                      <span class="flex-1 text-xs sm:text-sm ${task.completed ? 'line-through text-purple-300/40' : 'text-purple-50'} break-words">${escapeHtml(task.title)}</span>
+                      <button onclick="sendTaskToTimer('${card.id}', '${task.id}')" title="Enviar al temporizador" class="p-1.5 rounded-lg text-purple-300/70 hover:text-accentLight hover:bg-bgCardHover transition">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 6v6h4.5m4.5 0a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+                      </button>
+                      <button onclick="deleteTask('${card.id}', '${task.id}')" title="Eliminar tarea" class="p-1.5 rounded-lg text-purple-300/50 hover:text-rose-400 hover:bg-bgCardHover transition">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M14.74 9l-.346 9m-4.788 0L9.26 9m9.968-3.21c.342.052.682.107 1.022.166m-1.022-.165L18.16 19.673a2.25 2.25 0 01-2.244 2.077H8.084a2.25 2.25 0 01-2.244-2.077L4.772 5.79m14.456 0a48.108 48.108 0 00-3.478-.397m-12 .562c.34-.059.68-.114 1.022-.165m0 0a48.11 48.11 0 013.478-.397m7.5 0v-.916c0-1.18-.91-2.164-2.09-2.201a51.964 51.964 0 00-3.32 0c-1.18.037-2.09 1.022-2.09 2.201v.916m7.5 0a48.667 48.667 0 00-7.5 0"/></svg>
+                      </button>
+                    </div>
+                  `).join('')
+                }
+
+                <!-- Input rápido para agregar tarea -->
+                <form onsubmit="addQuickTask(event, '${card.id}')" class="flex gap-2 pt-1">
+                  <input id="quickInput-${card.id}" type="text" placeholder="Agregar tarea a ${escapeHtml(card.name)}..." class="flex-1 bg-[#130d22] border border-borderSubtle rounded-xl px-3 py-2 text-xs text-white placeholder-purple-300/40 focus:outline-none focus:border-accent" />
+                  <button type="submit" class="px-3.5 py-2 rounded-xl text-white text-xs font-medium transition active:scale-95" style="background-color: ${card.color};">
+                    +
+                  </button>
+                </form>
+              </div>
+            </div>
+          </div>
+        `;
+        container.appendChild(el);
+      });
+    }
+
+    function toggleAccordion(cardId) {
+      const card = state.cards.find(c => c.id === cardId);
+      if (card) {
+        card.expanded = !card.expanded;
+        saveState();
+        renderHome();
+      }
+    }
+
+    function addQuickTask(event, cardId) {
+      event.preventDefault();
+      const input = document.getElementById(`quickInput-${cardId}`);
+      const title = input.value.trim();
+      if (!title) return;
+      const card = state.cards.find(c => c.id === cardId);
+      if (!card) return;
+      card.tasks.unshift({ id: uid('t'), title, completed: false, date: '' });
+      card.expanded = true;
+      saveState();
+      renderHome();
+      showToast(`Tarea agregada a ${card.name}`, '➕');
+    }
+
+    function toggleTask(cardId, taskId) {
+      const card = state.cards.find(c => c.id === cardId);
+      if (!card) return;
+      const task = card.tasks.find(t => t.id === taskId);
+      if (!task) return;
+      task.completed = !task.completed;
+      saveState();
+      if (currentTab === 'home') renderHome();
+      if (currentTab === 'calendar') renderCalendar();
+    }
+
+    function deleteTask(cardId, taskId) {
+      openConfirmModal('¿Eliminar esta tarea?', () => {
+        const card = state.cards.find(c => c.id === cardId);
+        if (!card) return;
+        card.tasks = card.tasks.filter(t => t.id !== taskId);
+        saveState();
+        if (currentTab === 'home') renderHome();
+        if (currentTab === 'calendar') renderCalendar();
+        showToast('Tarea eliminada', '🗑️');
+      });
+    }
+
+    function sendTaskToTimer(cardId, taskId) {
+      switchTab('timer');
+      setTimerMode('task');
+      const select = document.getElementById('timerTaskSelect');
+      select.value = `${cardId}::${taskId}`;
+      onTimerTaskChange();
+      showToast('Tarea cargada en el temporizador', '⏱️');
+    }
+
+    // ==================== SECCIÓN 2: TARJETAS ====================
+    function renderCardsManage() {
+      const list = document.getElementById('cardsManageList');
+      list.innerHTML = '';
+
+      if (state.cards.length === 0) {
+        list.innerHTML = `<div class="text-center py-10 text-xs text-purple-300/60 bg-bgCard/40 rounded-3xl border border-dashed border-borderSubtle">Aún no hay tarjetas creadas.</div>`;
+        return;
+      }
+
+      state.cards.forEach(card => {
+        const item = document.createElement('div');
+        item.className = 'bg-bgCard border border-borderSubtle rounded-2xl p-3.5 flex items-center justify-between gap-3';
+        item.innerHTML = `
+          <div class="flex items-center gap-3 min-w-0">
+            <div class="w-11 h-11 rounded-2xl flex items-center justify-center text-xl shrink-0" style="background-color: ${card.color}22; border: 1px solid ${card.color}66;">
+              ${escapeHtml(card.icon || '📌')}
+            </div>
+            <div class="min-w-0">
+              <h3 class="text-sm font-semibold text-white truncate">${escapeHtml(card.name)}</h3>
+              <p class="text-[11px] text-purple-300/70">${card.tasks.length} ${card.tasks.length === 1 ? 'tarea' : 'tareas'}</p>
+            </div>
+          </div>
+          <div class="flex items-center gap-1.5 shrink-0">
+            <button onclick="openCardModal('${card.id}')" class="p-2 rounded-xl bg-bgCardHover hover:bg-borderSubtle text-purple-200 transition" title="Editar">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M16.862 4.487l1.687-1.688a1.875 1.875 0 112.652 2.652L10.582 16.07a4.5 4.5 0 01-1.897 1.13L6 18l.8-2.685a4.5 4.5 0 011.13-1.897l8.932-8.931z"/></svg>
+            </button>
+            <button onclick="deleteCard('${card.id}')" class="p-2 rounded-xl bg-bgCardHover hover:bg-rose-500/20 text-purple-300/70 hover:text-rose-400 transition" title="Eliminar">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M14.74 9l-.346 9m-4.788 0L9.26 9m9.968-3.21c.342.052.682.107 1.022.166m-1.022-.165L18.16 19.673a2.25 2.25 0 01-2.244 2.077H8.084a2.25 2.25 0 01-2.244-2.077L4.772 5.79m14.456 0a48.108 48.108 0 00-3.478-.397m-12 .562c.34-.059.68-.114 1.022-.165m0 0a48.11 48.11 0 013.478-.397m7.5 0v-.916c0-1.18-.91-2.164-2.09-2.201a51.964 51.964 0 00-3.32 0c-1.18.037-2.09 1.022-2.09 2.201v.916m7.5 0a48.667 48.667 0 00-7.5 0"/></svg>
+            </button>
+          </div>
+        `;
+        list.appendChild(item);
+      });
+    }
+
+    function renderColorPalette() {
+      const palette = document.getElementById('colorPalette');
+      palette.innerHTML = '';
+      PALETTE.forEach(color => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = `w-8 h-8 rounded-full mx-auto transition transform ${selectedColor === color ? 'scale-110 ring-2 ring-white ring-offset-2 ring-offset-bgCard' : 'opacity-80 hover:opacity-100'}`;
+        btn.style.backgroundColor = color;
+        btn.onclick = () => {
+          selectedColor = color;
+          renderColorPalette();
+        };
+        palette.appendChild(btn);
+      });
+    }
+
+    function openCardModal(cardId = null) {
+      const modal = document.getElementById('cardModal');
+      const title = document.getElementById('cardModalTitle');
+      const idInput = document.getElementById('editCardId');
+      const nameInput = document.getElementById('cardNameInput');
+      const iconInput = document.getElementById('cardIconInput');
+
+      if (cardId) {
+        const card = state.cards.find(c => c.id === cardId);
+        if (!card) return;
+        title.textContent = 'Editar tarjeta';
+        idInput.value = card.id;
+        nameInput.value = card.name;
+        iconInput.value = card.icon || '';
+        selectedColor = card.color;
+      } else {
+        title.textContent = 'Nueva tarjeta';
+        idInput.value = '';
+        nameInput.value = '';
+        iconInput.value = '✨';
+        selectedColor = PALETTE[0];
+      }
+
+      renderColorPalette();
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeCardModal() {
+      const modal = document.getElementById('cardModal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function saveCard() {
+      const id = document.getElementById('editCardId').value;
+      const name = document.getElementById('cardNameInput').value.trim();
+      const icon = document.getElementById('cardIconInput').value.trim() || '📌';
+      if (!name) {
+        showToast('Escribe un nombre para la tarjeta', '⚠️');
+        return;
+      }
+
+      if (id) {
+        const card = state.cards.find(c => c.id === id);
+        if (card) {
+          card.name = name;
+          card.icon = icon;
+          card.color = selectedColor;
+          showToast('Tarjeta actualizada', '✅');
+        }
+      } else {
+        state.cards.push({
+          id: uid('card'),
+          name,
+          icon,
+          color: selectedColor,
+          expanded: true,
+          tasks: []
+        });
+        showToast('Nueva tarjeta creada', '🎉');
+      }
+
+      saveState();
+      closeCardModal();
+      renderCardsManage();
+      renderHome();
+    }
+
+    function deleteCard(cardId) {
+      const card = state.cards.find(c => c.id === cardId);
+      if (!card) return;
+      openConfirmModal(`¿Eliminar "${card.name}" y todas sus tareas?`, () => {
+        state.cards = state.cards.filter(c => c.id !== cardId);
+        saveState();
+        renderCardsManage();
+        renderHome();
+        showToast('Tarjeta eliminada', '🗑️');
+      });
+    }
+
+    // ==================== SECCIÓN 3: CALENDARIO ====================
+    function changeMonth(delta) {
+      calMonth += delta;
+      if (calMonth < 0) {
+        calMonth = 11;
+        calYear--;
+      } else if (calMonth > 11) {
+        calMonth = 0;
+        calYear++;
+      }
+      renderCalendar();
+    }
+
+    function renderCalendar() {
+      const monthNames = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
+      document.getElementById('calendarMonthLabel').textContent = `${monthNames[calMonth]} ${calYear}`;
+
+      const grid = document.getElementById('calendarGrid');
+      grid.innerHTML = '';
+
+      const firstDay = new Date(calYear, calMonth, 1);
+      let startWeekday = firstDay.getDay(); // 0 = Domingo
+      startWeekday = startWeekday === 0 ? 6 : startWeekday - 1; // Ajustar a Lunes = 0
+      const daysInMonth = new Date(calYear, calMonth + 1, 0).getDate();
+
+      // Celdas vacías previas
+      for (let i = 0; i < startWeekday; i++) {
+        grid.appendChild(document.createElement('div'));
+      }
+
+      const todayISO = getTodayISO();
+
+      for (let day = 1; day <= daysInMonth; day++) {
+        const iso = `${calYear}-${String(calMonth + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+        const tasksOnDay = getTasksByDate(iso);
+        const isSelected = iso === selectedDateISO;
+        const isToday = iso === todayISO;
+
+        const btn = document.createElement('button');
+        btn.onclick = () => {
+          selectedDateISO = iso;
+          renderCalendar();
+        };
+        btn.className = `h-11 rounded-xl flex flex-col items-center justify-center gap-1 transition relative ${
+          isSelected
+            ? 'bg-accent text-white font-semibold shadow-md shadow-purple-900/40'
+            : isToday
+              ? 'bg-bgCardHover text-accentLight border border-accent/40'
+              : 'hover:bg-bgCardHover text-purple-100'
+        }`;
+
+        const dotsHtml = tasksOnDay.slice(0, 3).map(t =>
+          `<span class="w-1.5 h-1.5 rounded-full" style="background-color: ${isSelected ? '#ffffff' : t.color};"></span>`
+        ).join('');
+
+        btn.innerHTML = `
+          <span class="text-xs leading-none">${day}</span>
+          <div class="flex items-center gap-0.5 h-1.5">${dotsHtml}</div>
+        `;
+        grid.appendChild(btn);
+      }
+
+      renderSelectedDayTasks();
+    }
+
+    function getTasksByDate(iso) {
+      const list = [];
+      state.cards.forEach(card => {
+        card.tasks.forEach(task => {
+          if (task.date === iso) {
+            list.push({ ...task, cardId: card.id, area: card.name, color: card.color });
+          }
+        });
+      });
+      return list;
+    }
+
+    function renderSelectedDayTasks() {
+      const [y, m, d] = selectedDateISO.split('-');
+      const todayISO = getTodayISO();
+      document.getElementById('selectedDateLabel').textContent = selectedDateISO === todayISO ? `Hoy (${d}/${m})` : `${d}/${m}/${y}`;
+
+      const container = document.getElementById('calendarDayTasks');
+      const tasks = getTasksByDate(selectedDateISO);
+
+      if (tasks.length === 0) {
+        container.innerHTML = `<p class="text-xs text-purple-300/55 text-center py-4">No hay tareas agendadas para este día.</p>`;
+        return;
+      }
+
+      container.innerHTML = tasks.map(task => `
+        <div class="flex items-center gap-2.5 bg-[#130d22] border border-borderSubtle rounded-2xl px-3 py-2.5">
+          <button onclick="toggleTask('${task.cardId}', '${task.id}')" class="w-5 h-5 rounded-lg border flex items-center justify-center shrink-0 ${task.completed ? 'border-transparent text-white' : 'border-purple-400/50'}" style="${task.completed ? `background-color: ${task.color};` : ''}">
+            ${task.completed ? `<svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="3" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4.5 12.75l6 6 9-13.5"/></svg>` : ''}
+          </button>
+          <div class="flex-1 min-w-0">
+            <p class="text-xs sm:text-sm ${task.completed ? 'line-through text-purple-300/40' : 'text-white'} truncate">${escapeHtml(task.title)}</p>
+            <span class="inline-flex items-center gap-1 text-[10px] text-purple-300/70">
+              <span class="w-1.5 h-1.5 rounded-full" style="background-color: ${task.color};"></span>
+              ${escapeHtml(task.area)}
+            </span>
+          </div>
+          <button onclick="deleteTask('${task.cardId}', '${task.id}')" class="p-1.5 text-purple-300/50 hover:text-rose-400 transition">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+          </button>
+        </div>
+      `).join('');
+    }
+
+    function openScheduleModal() {
+      if (state.cards.length === 0) {
+        showToast('Primero crea una tarjeta para agendar', '⚠️');
+        return;
+      }
+      document.getElementById('scheduleDateInput').value = selectedDateISO;
+      document.getElementById('scheduleTitleInput').value = '';
+      const select = document.getElementById('scheduleCardSelect');
+      select.innerHTML = state.cards.map(c => `<option value="${c.id}">${escapeHtml(c.icon || '')} ${escapeHtml(c.name)}</option>`).join('');
+      const modal = document.getElementById('scheduleModal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeScheduleModal() {
+      const modal = document.getElementById('scheduleModal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function saveScheduledTask() {
+      const date = document.getElementById('scheduleDateInput').value;
+      const cardId = document.getElementById('scheduleCardSelect').value;
+      const title = document.getElementById('scheduleTitleInput').value.trim();
+
+      if (!date || !title) {
+        showToast('Completa la fecha y la tarea', '⚠️');
+        return;
+      }
+
+      const card = state.cards.find(c => c.id === cardId);
+      if (!card) return;
+      card.tasks.unshift({ id: uid('t'), title, completed: false, date });
+      selectedDateISO = date;
+      saveState();
+      closeScheduleModal();
+      renderCalendar();
+      showToast('Tarea agendada', '📅');
+    }
+
+    // ==================== SECCIÓN 4: TEMPORIZADOR ====================
+    function setTimerMode(mode) {
+      timerMode = mode;
+      const freeBtn = document.getElementById('modeBtnFree');
+      const taskBtn = document.getElementById('modeBtnTask');
+      const wrap = document.getElementById('timerTaskSelectorWrap');
+
+      if (mode === 'free') {
+        freeBtn.className = 'py-2 rounded-xl text-xs font-medium transition bg-accent text-white shadow-sm';
+        taskBtn.className = 'py-2 rounded-xl text-xs font-medium transition text-purple-300 hover:text-white';
+        wrap.classList.add('hidden');
+        activeTimerTask = null;
+        document.getElementById('timerProgressCircle').setAttribute('stroke', '#8b5cf6');
+        document.getElementById('timerStatusText').textContent = 'Modo libre';
+      } else {
+        taskBtn.className = 'py-2 rounded-xl text-xs font-medium transition bg-accent text-white shadow-sm';
+        freeBtn.className = 'py-2 rounded-xl text-xs font-medium transition text-purple-300 hover:text-white';
+        wrap.classList.remove('hidden');
+        populateTimerTaskSelect();
+        onTimerTaskChange();
+      }
+      document.getElementById('timerFinishedBanner').classList.add('hidden');
+    }
+
+    function populateTimerTaskSelect() {
+      const select = document.getElementById('timerTaskSelect');
+      const prev = select.value;
+      const options = [];
+
+      state.cards.forEach(card => {
+        card.tasks.forEach(task => {
+          if (!task.completed) {
+            options.push(`<option value="${card.id}::${task.id}">[${escapeHtml(card.name)}] ${escapeHtml(task.title)}</option>`);
+          }
+        });
+      });
+
+      if (options.length === 0) {
+        select.innerHTML = `<option value="">No hay tareas pendientes</option>`;
+      } else {
+        select.innerHTML = options.join('');
+        if (prev && [...select.options].some(o => o.value === prev)) {
+          select.value = prev;
+        }
+      }
+    }
+
+    function onTimerTaskChange() {
+      const val = document.getElementById('timerTaskSelect').value;
+      const badge = document.getElementById('selectedTaskBadge');
+      if (!val || !val.includes('::')) {
+        activeTimerTask = null;
+        badge.classList.add('hidden');
+        document.getElementById('timerStatusText').textContent = 'Sin tarea';
+        return;
+      }
+      const [cardId, taskId] = val.split('::');
+      const card = state.cards.find(c => c.id === cardId);
+      const task = card ? card.tasks.find(t => t.id === taskId) : null;
+      if (!card || !task) return;
+
+      activeTimerTask = { cardId, taskId, title: task.title, area: card.name, color: card.color };
+      badge.classList.remove('hidden');
+      badge.classList.add('flex');
+      document.getElementById('selectedTaskDot').style.backgroundColor = card.color;
+      document.getElementById('selectedTaskArea').textContent = `${card.icon || ''} ${card.name}`;
+      document.getElementById('timerProgressCircle').setAttribute('stroke', card.color);
+      document.getElementById('timerStatusText').textContent = task.title;
+    }
+
+    function setQuickTime(minutes) {
+      pauseTimer();
+      timerDuration = minutes * 60;
+      timerRemaining = timerDuration;
+      document.getElementById('manualMinutes').value = minutes;
+      document.getElementById('manualSeconds').value = 0;
+      document.getElementById('timerFinishedBanner').classList.add('hidden');
+      updateTimerVisual();
+    }
+
+    function applyManualTime() {
+      pauseTimer();
+      const mins = Math.max(0, parseInt(document.getElementById('manualMinutes').value, 10) || 0);
+      const secs = Math.max(0, Math.min(59, parseInt(document.getElementById('manualSeconds').value, 10) || 0));
+      const total = mins * 60 + secs;
+      if (total <= 0) {
+        showToast('Ingresa un tiempo mayor a 0', '⚠️');
+        return;
+      }
+      timerDuration = total;
+      timerRemaining = total;
+      document.getElementById('timerFinishedBanner').classList.add('hidden');
+      updateTimerVisual();
+    }
+
+    function toggleTimer() {
+      if (isTimerRunning) {
+        pauseTimer();
+      } else {
+        startTimer();
+      }
+    }
+
+    function startTimer() {
+      if (timerRemaining <= 0) {
+        timerRemaining = timerDuration;
+      }
+      isTimerRunning = true;
+      document.getElementById('timerToggleBtn').textContent = 'Pausar';
+      document.getElementById('timerFinishedBanner').classList.add('hidden');
+
+      timerInterval = setInterval(() => {
+        timerRemaining--;
+        updateTimerVisual();
+
+        if (timerRemaining <= 0) {
+          pauseTimer();
+          onTimerFinished();
+        }
+      }, 1000);
+    }
+
+    function pauseTimer() {
+      isTimerRunning = false;
+      clearInterval(timerInterval);
+      timerInterval = null;
+      document.getElementById('timerToggleBtn').textContent = 'Iniciar';
+    }
+
+    function resetTimer() {
+      pauseTimer();
+      timerRemaining = timerDuration;
+      document.getElementById('timerFinishedBanner').classList.add('hidden');
+      updateTimerVisual();
+    }
+
+    function updateTimerVisual() {
+      const m = Math.floor(Math.max(0, timerRemaining) / 60);
+      const s = Math.max(0, timerRemaining) % 60;
+      document.getElementById('timerDisplay').textContent = `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+
+      const progress = timerDuration > 0 ? timerRemaining / timerDuration : 0;
+      const offset = RING_CIRCUMFERENCE * (1 - progress);
+      document.getElementById('timerProgressCircle').style.strokeDashoffset = offset;
+    }
+
+    function onTimerFinished() {
+      const banner = document.getElementById('timerFinishedBanner');
+      const desc = document.getElementById('timerFinishedDesc');
+      const doneBtn = document.getElementById('markTimerTaskDoneBtn');
+
+      banner.classList.remove('hidden');
+      if (timerMode === 'task' && activeTimerTask) {
+        desc.textContent = `Finalizó el tiempo asignado para "${activeTimerTask.title}".`;
+        doneBtn.classList.remove('hidden');
+      } else {
+        desc.textContent = 'Tu temporizador libre ha terminado.';
+        doneBtn.classList.add('hidden');
+      }
+
+      if (document.getElementById('timerSoundToggle').checked) {
+        playSoftChime();
+      }
+      showToast('¡Tiempo finalizado!', '⏰');
+    }
+
+    function completeTimerTask() {
+      if (!activeTimerTask) return;
+      const card = state.cards.find(c => c.id === activeTimerTask.cardId);
+      const task = card ? card.tasks.find(t => t.id === activeTimerTask.taskId) : null;
+      if (task) {
+        task.completed = true;
+        saveState();
+        populateTimerTaskSelect();
+        onTimerTaskChange();
+        renderHome();
+        document.getElementById('timerFinishedBanner').classList.add('hidden');
+        showToast('¡Tarea marcada como completada!', '✅');
+      }
+    }
+
+    // Sonido sutil con Web Audio API (sin archivos externos)
+    function playSoftChime() {
+      try {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        const ctx = new AudioCtx();
+        const notes = [523.25, 659.25, 783.99]; // Do - Mi - Sol
+        notes.forEach((freq, i) => {
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = 'sine';
+          osc.frequency.value = freq;
+          gain.gain.setValueAtTime(0.001, ctx.currentTime + i * 0.16);
+          gain.gain.exponentialRampToValueAtTime(0.12, ctx.currentTime + i * 0.16 + 0.04);
+          gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + i * 0.16 + 0.55);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(ctx.currentTime + i * 0.16);
+          osc.stop(ctx.currentTime + i * 0.16 + 0.6);
+        });
+      } catch (e) {
+        console.warn('No se pudo reproducir el sonido:', e);
+      }
+    }
+
+    // Seguridad contra inyección HTML en textos del usuario
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#039;');
+    }
+
+    // ==================== INICIALIZACIÓN ====================
+    updateHeaderStats();
+    renderHome();
+    updateTimerVisual();
+  </script>
+  <script>
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('./sw.js').catch(err => {
+          console.warn('No se pudo registrar el Service Worker:', err);
+        });
+      });
+    }
+  </script>
+</body>
+</html>
+```[cite: 1]
+
+Recuerda guardarlo como **`index.html`** junto con `manifest.json`, `sw.js` e `icon.svg` en la raíz de tu repo.
